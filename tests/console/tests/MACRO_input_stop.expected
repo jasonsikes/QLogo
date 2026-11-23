@@ -1,0 +1,5 @@
+? > > > bar defined
+? > > foo defined
+? stop didn't output to * in bar
+[print :x + 3 * foo]
+? after

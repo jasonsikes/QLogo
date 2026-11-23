@@ -1,0 +1,9 @@
+to bar
+print 1 + foo
+print "no
+end
+.macro foo
+output [output 5]
+end
+bar
+print "after

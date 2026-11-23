@@ -1,0 +1,5 @@
+? > > > bar defined
+? > > foo defined
+? output didn't output to + in bar
+[print 1 + foo]
+? after

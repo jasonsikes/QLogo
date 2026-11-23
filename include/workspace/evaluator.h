@@ -73,6 +73,9 @@ struct Evaluator
     /// pop). Used by getLastEvaluationResult() after a coroutine suspend/resume for RUN/list call.
     DatumPtr retvalFromChild_;
 
+    /// @brief True when this list is a macro output used as an input.
+    bool macroInput_ = false;
+
     /// @brief TRACE indent when this evaluator was created.
     /// @details Restored if the list finishes with an error or its coroutine is
     /// abandoned, so stdTraceBegin without stdTraceEnd cannot leak indent.

@@ -1,0 +1,14 @@
+to bar
+foo
+print "no
+end
+.macro foo
+output [stop]
+end
+bar
+print "after
+to baz
+foo print "stillno
+end
+baz
+print "after2

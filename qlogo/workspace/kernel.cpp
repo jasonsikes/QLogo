@@ -1798,6 +1798,14 @@ void Kernel::ece_popEvaluator()
     DatumPtr completedList = e->list_;
     DatumPtr startingList = e->startingList_;
     cf->retvalToParent_ = DatumPtr(e->retvalToParent_);
+
+    if (e->macroInput_ && cf->retvalToParent_.isa() == Datum::typeReturn)
+    {
+        auto *ret = static_cast<FCReturn *>(cf->retvalToParent_.flowControlValue());
+        DatumPtr source = ret->sourceNode_;
+        cf->retvalToParent_ = source;
+        ece_trace("ece_popEvaluator: macro input did not output");
+    }
     retvalSourceList_ = completedList;
     ece_trace("ece_popEvaluator: returning value " + cf->retvalToParent_.toString() + " from source list " +
               retvalSourceList_.toString());
@@ -2038,6 +2046,9 @@ void Kernel::ece_expandMacroReturn(const DatumPtr &value)
 
     ece_trace("ece_expandMacroReturn: running expansion before resuming caller");
     currentCallFrame()->pushEvaluator(expansion);
+
+    if (expectsSingle)
+        currentCallFrame()->topEvaluator()->macroInput_ = true;
     nextOperation_ = &Kernel::ece_evaluateStack;
 }
 
@@ -2349,9 +2360,10 @@ void bt()
         if (frame->sourceNode_.isNothing())
             std::cerr << "frame " << i << ": REPL Base" << std::endl;
         else if (frame->sourceNode_.isASTNode() && frame->sourceNode_.astnodeValue()->countOfChildren() > 0)
-            std::cerr << "frame " << i << ": "
-                      << frame->sourceNode_.astnodeValue()->nodeName_.toString(Datum::ToStringFlags_Key).toUtf8().constData()
-                      << std::endl;
+            std::cerr
+                << "frame " << i << ": "
+                << frame->sourceNode_.astnodeValue()->nodeName_.toString(Datum::ToStringFlags_Key).toUtf8().constData()
+                << std::endl;
         else
             std::cerr << "frame " << i << ": ?" << std::endl;
         for (size_t j = 0; j < frame->evaluationStackSize(); ++j)

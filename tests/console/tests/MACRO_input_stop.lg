@@ -1,0 +1,9 @@
+to bar :x
+print :x + 3 * foo
+print "no
+end
+.macro foo
+output [stop]
+end
+bar 2
+print "after
