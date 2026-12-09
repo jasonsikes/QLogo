@@ -20,6 +20,7 @@
 
 #include "compiler_types.h"
 
+#include <llvm/Analysis/TargetLibraryInfo.h>
 #include <llvm/IR/Attributes.h>
 #include <llvm/IR/DerivedTypes.h>
 #include <llvm/IR/LLVMContext.h>
@@ -173,8 +174,45 @@ struct CTypeABI<uint32_t>
     static constexpr CAbiExt ext = CAbiExt::Zero;
 };
 
+/// Extension attributes (signext, zeroext, or none) for C int / unsigned int
+/// parameters and return values, as the target's C ABI requires.  Some
+/// 64-bit ABIs (ppc64, s390x, riscv64, loongarch64, mips64, sparc64) require
+/// the caller to extend 32-bit arguments to the full register; without the
+/// attribute, a negative int reaches the host function as a huge value.
+struct I32ExtAttrs
+{
+    llvm::Attribute::AttrKind paramSigned = llvm::Attribute::None;
+    llvm::Attribute::AttrKind paramUnsigned = llvm::Attribute::None;
+    llvm::Attribute::AttrKind retSigned = llvm::Attribute::None;
+    llvm::Attribute::AttrKind retUnsigned = llvm::Attribute::None;
+
+    static I32ExtAttrs forTriple(const llvm::Triple &t)
+    {
+        I32ExtAttrs a;
+        a.paramSigned = llvm::TargetLibraryInfo::getExtAttrForI32Param(t, true);
+        a.paramUnsigned = llvm::TargetLibraryInfo::getExtAttrForI32Param(t, false);
+        a.retSigned = llvm::TargetLibraryInfo::getExtAttrForI32Return(t, true);
+        a.retUnsigned = llvm::TargetLibraryInfo::getExtAttrForI32Return(t, false);
+        if (t.isAArch64())
+        {
+            // Previous behaviour: always extend i32 on AArch64.
+            auto keep = [](llvm::Attribute::AttrKind k, llvm::Attribute::AttrKind dflt) {
+                return k == llvm::Attribute::None ? dflt : k;
+            };
+            a.paramSigned = keep(a.paramSigned, llvm::Attribute::SExt);
+            a.paramUnsigned = keep(a.paramUnsigned, llvm::Attribute::ZExt);
+            a.retSigned = keep(a.retSigned, llvm::Attribute::SExt);
+            a.retUnsigned = keep(a.retUnsigned, llvm::Attribute::ZExt);
+        }
+        return a;
+    }
+};
+
 template <typename T>
-void addCAbiAttrsAtIndex(llvm::LLVMContext &ctx, llvm::AttributeList &al, unsigned index, bool extI32)
+void addCAbiAttrsAtIndex(llvm::LLVMContext &ctx,
+                         llvm::AttributeList &al,
+                         unsigned index,
+                         const I32ExtAttrs &i32)
 {
     if constexpr (std::is_void_v<T>)
         return;
@@ -185,21 +223,32 @@ void addCAbiAttrsAtIndex(llvm::LLVMContext &ctx, llvm::AttributeList &al, unsign
     if constexpr (ext != CAbiExt::None)
     {
         constexpr bool isI32 = std::is_same_v<T, int32_t> || std::is_same_v<T, uint32_t>;
-        if (!isI32 || extI32)
+        if constexpr (isI32)
+        {
+            const bool isRet = (index == llvm::AttributeList::ReturnIndex);
+            const bool isSigned = (ext == CAbiExt::Sign);
+            llvm::Attribute::AttrKind k = isRet ? (isSigned ? i32.retSigned : i32.retUnsigned)
+                                                : (isSigned ? i32.paramSigned : i32.paramUnsigned);
+            if (k != llvm::Attribute::None)
+                b.addAttribute(k);
+        }
+        else
+        {
             b.addAttribute(ext == CAbiExt::Zero ? llvm::Attribute::ZExt : llvm::Attribute::SExt);
+        }
     }
     al = al.addAttributesAtIndex(ctx, index, b);
 }
 
 /// noundef on every non-void; zeroext/signext for sub-register integers.
-/// i32 extension is AArch64-only (extI32).
+/// i32 extension follows the target's C ABI (see I32ExtAttrs).
 template <typename Ret, typename... Args>
-llvm::AttributeList hostExportAttributeList(llvm::LLVMContext &ctx, bool extI32)
+llvm::AttributeList hostExportAttributeList(llvm::LLVMContext &ctx, const I32ExtAttrs &i32)
 {
     llvm::AttributeList al;
-    addCAbiAttrsAtIndex<Ret>(ctx, al, llvm::AttributeList::ReturnIndex, extI32);
+    addCAbiAttrsAtIndex<Ret>(ctx, al, llvm::AttributeList::ReturnIndex, i32);
     unsigned i = llvm::AttributeList::FirstArgIndex;
-    (addCAbiAttrsAtIndex<Args>(ctx, al, i++, extI32), ...);
+    (addCAbiAttrsAtIndex<Args>(ctx, al, i++, i32), ...);
     return al;
 }
 

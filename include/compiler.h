@@ -794,8 +794,8 @@ class Compiler
         llvm::FunctionCallee calleeF = scaff_->theModule_->getOrInsertFunction(name, fType);
         Q_ASSERT(calleeF.getFunctionType() == fType);
 
-        const bool extI32 = llvm::Triple(scaff_->theModule_->getTargetTriple()).isAArch64();
-        llvm::AttributeList attrs = hostExportAttributeList<Ret, Args...>(ctx, extI32);
+        const I32ExtAttrs i32 = I32ExtAttrs::forTriple(llvm::Triple(scaff_->theModule_->getTargetTriple()));
+        llvm::AttributeList attrs = hostExportAttributeList<Ret, Args...>(ctx, i32);
 
         llvm::CallInst *CI = scaff_->builder_.CreateCall(calleeF, argsV, cRetType->isVoidTy() ? "" : name + "_result");
         applyHostExportAttrs(
