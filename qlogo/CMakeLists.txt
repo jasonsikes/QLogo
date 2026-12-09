@@ -94,7 +94,9 @@ endif()
 message(STATUS "Found LLVM ${LLVM_PACKAGE_VERSION}")
 
 set(LLVM_DEFINITIONS_CLEANED)
-foreach(def ${LLVM_DEFINITIONS})
+# LLVM_DEFINITIONS is a space-separated string, not a CMake list.
+separate_arguments(LLVM_DEFINITIONS_LIST NATIVE_COMMAND "${LLVM_DEFINITIONS}")
+foreach(def ${LLVM_DEFINITIONS_LIST})
   string(REGEX REPLACE "^-D" "" cleaned_def "${def}")
   list(APPEND LLVM_DEFINITIONS_CLEANED "${cleaned_def}")
 endforeach()
