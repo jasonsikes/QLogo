@@ -50,6 +50,7 @@
 #include "llvm/IR/MDBuilder.h"
 #include "llvm/IR/Metadata.h"
 #include "llvm/IR/Verifier.h"
+#include "llvm/MC/MCSubtargetInfo.h"
 #include "llvm/Passes/OptimizationLevel.h"
 #include "llvm/Support/Error.h"
 #include "llvm/Support/GraphWriter.h"
@@ -57,6 +58,7 @@
 #include "llvm/Support/TargetSelect.h"
 #include "llvm/Support/raw_ostream.h"
 #include "llvm/Target/TargetMachine.h"
+#include "llvm/TargetParser/SubtargetFeature.h"
 #include "llvm/Transforms/Coroutines/ABI.h"
 #include "llvm/Transforms/Coroutines/CoroCleanup.h"
 #include "llvm/Transforms/Coroutines/CoroEarly.h"
@@ -139,6 +141,58 @@ Error defineHostExports(LLJIT &jit)
 #include "workspace/exports.inc"
 #undef JIT_EXPORT
     return jit.getMainJITDylib().define(absoluteSymbols(std::move(symbols)));
+}
+
+// TargetMachine::getMCSubtargetInfo() returns a pointer before LLVM 23 and
+// a reference since.
+static const MCSubtargetInfo &stiRef(const MCSubtargetInfo &sti)
+{
+    return sti;
+}
+static const MCSubtargetInfo &stiRef(const MCSubtargetInfo *sti)
+{
+    return *sti;
+}
+
+// SubtargetFeatureKV has a Key member before LLVM 23 and a key() accessor since.
+template <typename KV>
+static StringRef featureKey(const KV &kv)
+{
+    if constexpr (requires { kv.key(); })
+        return kv.key();
+    else
+        return kv.Key;
+}
+
+/// Remove host CPU features that the target backend does not recognize.
+/// LLVM's host detection can report features under names its own backend
+/// does not accept (e.g. "zicfiss" on riscv64 with LLVM 23); each such
+/// feature makes LLVM print "is not a recognized feature for this target"
+/// on stderr every time a target machine is created.
+static void dropUnknownHostFeatures(JITTargetMachineBuilder &jtmb)
+{
+    JITTargetMachineBuilder bare(jtmb.getTargetTriple());
+    bare.setCPU(jtmb.getCPU());
+    auto tmOrErr = bare.createTargetMachine();
+    if (!tmOrErr)
+    {
+        consumeError(tmOrErr.takeError());
+        return;
+    }
+    const MCSubtargetInfo &sti = stiRef((*tmOrErr)->getMCSubtargetInfo());
+
+    std::vector<std::string> known;
+    for (const SubtargetFeatureKV &kv : sti.getAllProcessorFeatures())
+        known.emplace_back(featureKey(kv).str());
+
+    SubtargetFeatures filtered;
+    for (const std::string &f : jtmb.getFeatures().getFeatures())
+    {
+        StringRef name = SubtargetFeatures::StripFlag(f);
+        if (std::find(known.begin(), known.end(), name) != known.end())
+            filtered.AddFeature(f, true);
+    }
+    jtmb.setFeatures(filtered.getString());
 }
 
 std::unique_ptr<LLJIT> createLLJIT(JITTargetMachineBuilder jtmb)
@@ -763,7 +817,8 @@ Compiler::Compiler()
     InitializeNativeTargetAsmPrinter();
     InitializeNativeTargetAsmParser();
     auto jtmb = unwrapOrThrow(JITTargetMachineBuilder::detectHost(), "detectHost");
-    targetMachine_ = unwrapOrThrow(jtmb.createTargetMachine(), "createTargetMachine");
+    dropUnknownHostFeatures(jtmb);
+    targetMachine_ =unwrapOrThrow(jtmb.createTargetMachine(), "createTargetMachine");
     lljit_ = createLLJIT(std::move(jtmb));
 }
 
