@@ -120,6 +120,10 @@ fi
 qlogo_empty_home=$(mktemp -d /tmp/qlogo_emptyhome_XXXXXX)
 export HOME="$qlogo_empty_home"
 export USERPROFILE="$qlogo_empty_home"
+# Relative file names resolve against the Documents directory, which
+# must exist; ignore any user-dirs.dirs so it is $HOME/Documents.
+export XDG_CONFIG_HOME="$qlogo_empty_home/.config"
+mkdir "$qlogo_empty_home/Documents"
 trap 'rm -rf "$qlogo_empty_home"' EXIT
 
 # Check if system has GNU date (supports %N for nanoseconds)
