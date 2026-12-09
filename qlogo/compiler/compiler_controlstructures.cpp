@@ -672,6 +672,7 @@ Value *Compiler::generateRepeatLike(const DatumPtr &node, Value *list, Value *co
 
     scaff_->builder_.SetInsertPoint(bodyBB);
     Value *result = generateCallList(list);
+    result = generateCallExtern(applyRepeatBodyResult, PaAddr(scaff_->evaluator_), PaAddr(result));
     BasicBlock *bodyDestBB = scaff_->builder_.GetInsertBlock();
     Value *resultType = generateGetDatumIsa(result);
     Value *flowMask =

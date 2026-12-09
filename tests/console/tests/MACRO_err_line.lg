@@ -1,0 +1,8 @@
+to p
+mac
+end
+.macro mac
+output [print 1 + "a]
+end
+p
+print "after

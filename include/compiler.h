@@ -743,6 +743,7 @@ class Compiler
     // nullptr for FOREVER. Shadows the process-global repcount. REPEAT
     // returns void or the last iteration's datum; FOREVER only returns
     // via generateImmediateReturn (flow control or "You don't say").
+    // Each iteration clears OUTPUT_TAIL / STOP_TAIL (repeat_continuation).
     llvm::Value *generateRepeatLike(const DatumPtr &node, llvm::Value *list, llvm::Value *count);
 
     llvm::Value *genValueOf(const DatumPtr &node, TypeMask expected);

@@ -2159,8 +2159,10 @@ void Kernel::ece_macroReturnAccumulateArg(const MacroReturn &mr, const DatumPtr 
     ece_trace("ece_macroReturnAccumulateArg: popping macro frame");
     callFrameStack_.pop_back();
     Q_ASSERT(currentCallFrame()->evaluationStackSize() > 0);
-    currentCallFrame()->topEvaluator()->argumentSplicePending_ = true;
+    Evaluator *caller = currentCallFrame()->topEvaluator();
+    caller->argumentSplicePending_ = true;
     currentCallFrame()->pushEvaluator(expansion);
+    currentCallFrame()->topEvaluator()->errorLine_ = mr.callerLine_;
     nextOperation_ = &Kernel::ece_evaluateStack;
 }
 
@@ -2182,7 +2184,9 @@ void Kernel::ece_macroReturnEvalSequence(const MacroReturn &mr, const DatumPtr &
 
     // The remainder is the suspended caller's compiled continuation.
     ece_trace("ece_macroReturnEvalSequence: splice before remainder");
+    DatumPtr errorLine = mr.callerLine_;
     currentCallFrame()->pushEvaluator(expansion);
+    currentCallFrame()->topEvaluator()->errorLine_ = errorLine;
     nextOperation_ = &Kernel::ece_evaluateStack;
 }
 

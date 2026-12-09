@@ -52,7 +52,7 @@ void FCError::commonInit()
             procedure() = cf->sourceNode_.astnodeValue()->nodeName_;
             if (Evaluator *ev = cf->topOwnEvaluator())
             {
-                line() = ev->list_;
+                line() = ev->errorLine_.isList() ? ev->errorLine_ : ev->list_;
                 lineCaptured_ = true;
             }
         }

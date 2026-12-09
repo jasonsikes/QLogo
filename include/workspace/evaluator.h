@@ -92,6 +92,11 @@ struct Evaluator
     /// @note Unchanged across list chaining; used to advance the procedure body line on pop.
     DatumPtr startingList_;
 
+    /// @brief Instruction line reported if an error is raised while this list runs.
+    /// @details Stays the caller's line across a macro splice (replaceRunningList
+    /// changes list_ but not this). A nested splice copies the caller's line here.
+    DatumPtr errorLine_;
+
     /// @brief The list to run after the current list has completed.
     DatumPtr listToRunAfterCurrentList_;
 
@@ -160,6 +165,7 @@ struct Evaluator
     /// @param aList The list to evaluate instead of the suspended one.
     /// @details Used when a tail-position macro returns instructions. The suspended call
     /// is discarded and @p aList is compiled and run on this same evaluator.
+    /// startingList_ and errorLine_ stay the caller's line.
     void replaceRunningList(const DatumPtr &aList);
 
     /// @brief Set the list to run after the current list has completed.
