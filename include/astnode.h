@@ -53,6 +53,11 @@ class ASTNode : public Datum
     /// A macro used as an input must output a list of one expression, which is then evaluated.
     bool macroExpectsSingleExpression_ = false;
 
+    /// @brief True when this tail-position macro is OUTPUT or .MAYBEOUTPUT's input.
+    /// @details The expansion runs with an empty remainder in the caller. A value
+    /// it produces is this procedure's output, the way VALUE_OK does in ucblogo.
+    bool macroYieldsProcedureOutput_ = false;
+
     /// @brief Create an invalid ASTNode.
     ASTNode() = default;
 

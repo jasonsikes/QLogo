@@ -108,6 +108,11 @@ struct Evaluator
     /// @brief True when this list is a macro output used as an input.
     bool macroInput_ = false;
 
+    /// @brief True when a value from a tail-spliced expansion is this procedure's output.
+    /// @details Set for OUTPUT / .MAYBEOUTPUT of a user macro. A datum that
+    /// finishes this evaluator becomes FCReturn instead of "You don't say".
+    bool acceptValueAsOutput_ = false;
+
     /// @brief Pending macro_return for a user-macro call this evaluator is waiting on.
     /// @details Set by beginProcedure (or a nested continuation entry) before the
     /// callee frame runs. The callee frame is not marked as a macro.

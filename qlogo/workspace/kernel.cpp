@@ -1277,6 +1277,8 @@ void pushMacroReturn(Evaluator *callerEval, ASTNode *node, const CallFrame *call
     mr.callerLine_ = callerEval->startingList_;
     mr.wantsValue_ = node->macroExpectsSingleExpression_;
     mr.tailSplice_ = node->inSequenceTail_ && !mr.wantsValue_;
+    if (node->macroYieldsProcedureOutput_)
+        callerEval->acceptValueAsOutput_ = true;
     if (callerFrame != nullptr)
     {
         mr.outputRequired_ = callerFrame->outputRequired_;
@@ -1866,6 +1868,11 @@ void Kernel::ece_popEvaluator()
         DatumPtr source = ret->sourceNode_;
         cf->retvalToParent_ = source;
         ece_trace("ece_popEvaluator: macro input did not output");
+    }
+    else if (e->acceptValueAsOutput_ && (cf->retvalToParent_.isa() & Datum::typeDataMask) != 0)
+    {
+        cf->retvalToParent_ = DatumPtr(new FCReturn(cf->sourceNode_, cf->retvalToParent_));
+        ece_trace("ece_popEvaluator: tail macro expansion value is procedure output");
     }
     retvalSourceList_ = completedList;
     ece_trace("ece_popEvaluator: returning value " + cf->retvalToParent_.toString() + " from source list " +

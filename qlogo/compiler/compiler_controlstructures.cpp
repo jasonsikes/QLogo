@@ -327,10 +327,14 @@ Value *Compiler::generateProcedureExit(const DatumPtr &node, TypeMask expected, 
         }
         if (proc.datumValue()->isa_ == Datum::typeProcedure && proc.procedureValue()->isMacro_)
         {
-            // A macro must not be tail-called. Its output list is evaluated in this
-            // procedure, and that result is what OUTPUT returns.
-            CallSite cs(this, node, childExpected);
-            return cs.ret(controlledReturn(generateNotFlowControl(cs.child(0))));
+            // ucblogo eval_dispatch: a tail call to a user macro is a non-tail
+            // call with unev = NIL. The rewrite runs in this procedure, so this
+            // frame stays live. Do not wrap the result in getCtrlReturn.
+            child.astnodeValue()->inSequenceTail_ = true;
+            if ((childExpected & TypeDatum) != 0)
+                child.astnodeValue()->macroYieldsProcedureOutput_ = true;
+            CallSite cs(this, node, TypeDN);
+            return cs.ret(generateNotFlowControl(cs.child(0)));
         }
         if (tracedProcedureDisablesTco(child.astnodeValue()))
         {
