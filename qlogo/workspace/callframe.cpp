@@ -42,14 +42,6 @@ CallFrame::CallFrame(ASTNode *node, Datum **paramAry, uint32_t paramCount)
         arguments_ = DatumPtr(new List(paramAry[i], arguments_.listValue()));
     }
     isReadingArgs_ = true;
-    isMacroCall_ = body.procedureValue()->isMacro_;
-    if (isMacroCall_)
-    {
-        // Captured from the call site. applyContinuation must not overwrite these:
-        // a tail call inside the macro still expands in the original caller's context.
-        macroExpectsSingleExpression_ = node->macroExpectsSingleExpression_;
-        macroTailSplice_ = node->inSequenceTail_ && !macroExpectsSingleExpression_;
-    }
     evaluationStackStartIndex_ = Kernel::get().evaluationStack_.size();
 }
 
@@ -84,8 +76,8 @@ void CallFrame::applyContinuation(
     isReadingArgs_ = true;
     // The continued procedure has not run a body line yet.
     lastBodyLine_ = nothing();
-    // isMacroCall_ and the splice flags stay as they were for the original call.
     // The output contract is sticky: this is the same frame, not a new entry.
+    // A pending macro_return lives on the original caller, not on this frame.
     installContinuation(demandNothing, allowNothing, false, false, outputSource);
 }
 

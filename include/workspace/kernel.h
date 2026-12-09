@@ -466,8 +466,9 @@ class Kernel
     /// @brief Exit the current procedure.
     void ece_exitProcedure();
 
-    /// @brief Pop a macro frame and run its output list in the caller's context.
+    /// @brief Deliver a macro's output to the caller's pending macro_return continuation.
     /// @param value The macro's output. Must be a list of instructions, otherwise an error.
+    /// @details Pops the callee frame, then splices or runs @p value in the caller.
     void ece_expandMacroReturn(const DatumPtr &value);
 
     /// @brief Resume the caller with @p result as the value of the expression it is waiting on.

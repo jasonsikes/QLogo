@@ -21,9 +21,38 @@
 #include "datum_ptr.h"
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 class CallFrame;
+
+/// @brief Continuation for a user-macro call, stored on the suspended caller.
+/// @details ucblogo apply pushes macro_return so the callee frame is ordinary.
+/// The splice still happens when that continuation receives the procedure's output.
+struct MacroReturn
+{
+    /// @brief The name of the macro that was invoked.
+    DatumPtr macroName_;
+
+    /// @brief The caller's source line (this evaluator's starting list).
+    DatumPtr callerLine_;
+
+    /// @brief Snapshot of the caller's outputRequired_ (val_status analog).
+    bool outputRequired_ = false;
+
+    /// @brief Snapshot of the caller's demandNothing_.
+    bool demandNothing_ = false;
+
+    /// @brief Snapshot of the caller's allowNothing_.
+    bool allowNothing_ = false;
+
+    /// @brief True when the call site required a value (didnt_get_output).
+    /// @details Existing splice: the output list must contain one expression.
+    bool wantsValue_ = false;
+
+    /// @brief True when the expansion should replace the caller's suspended line.
+    bool tailSplice_ = false;
+};
 
 /// @brief How a procedure call decides whether its caller requires a value.
 /// @details The JIT passes this as an int. The numeric values are the ABI.
@@ -75,6 +104,11 @@ struct Evaluator
 
     /// @brief True when this list is a macro output used as an input.
     bool macroInput_ = false;
+
+    /// @brief Pending macro_return for a user-macro call this evaluator is waiting on.
+    /// @details Set by beginProcedure (or a nested continuation entry) before the
+    /// callee frame runs. The callee frame is not marked as a macro.
+    std::optional<MacroReturn> macroReturn_;
 
     /// @brief TRACE indent when this evaluator was created.
     /// @details Restored if the list finishes with an error or its coroutine is
