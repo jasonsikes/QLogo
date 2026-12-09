@@ -77,7 +77,7 @@ void CallFrame::applyContinuation(
     // The continued procedure has not run a body line yet.
     lastBodyLine_ = nothing();
     // The output contract is sticky: this is the same frame, not a new entry.
-    // A pending macro_return lives on the original caller, not on this frame.
+    // Tail calls inside a macro pop that frame instead of reusing it.
     installContinuation(demandNothing, allowNothing, false, false, outputSource);
 }
 

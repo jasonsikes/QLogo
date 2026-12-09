@@ -37,6 +37,9 @@ struct MacroReturn
     /// @brief The caller's source line (this evaluator's starting list).
     DatumPtr callerLine_;
 
+    /// @brief Last body line of the macro, for errors after a tail call left its frame.
+    DatumPtr macroLine_;
+
     /// @brief Snapshot of the caller's outputRequired_ (val_status analog).
     bool outputRequired_ = false;
 

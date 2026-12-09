@@ -1,0 +1,9 @@
+.macro m
+localmake "secret 1
+output helper
+end
+to helper
+print :secret
+output [print "ok]
+end
+m

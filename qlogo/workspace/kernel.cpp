@@ -1301,6 +1301,17 @@ Evaluator *callerMacroReturnEvaluator()
     return e;
 }
 
+/// Keep the macro's own last line. Later tail calls must not overwrite it.
+void rememberMacroBodyLine(Evaluator *macroCont, const CallFrame *frame)
+{
+    if (macroCont == nullptr || !macroCont->macroReturn_.has_value())
+        return;
+    if (macroCont->macroReturn_->macroLine_.isList())
+        return;
+    if (frame->lastBodyLine_.isList())
+        macroCont->macroReturn_->macroLine_ = frame->lastBodyLine_;
+}
+
 } // namespace
 
 void Kernel::beginProcedure(ASTNode *node, Datum **paramAry, uint32_t paramCount, OutputRequired outputRequired)
@@ -1967,13 +1978,28 @@ void Kernel::ece_exitProcedure()
     }
     case Datum::typeContinuation:
     {
-        // Tail call inside this frame. The caller's macro_return stays put so
-        // the eventual output is still expanded.
         auto *continuation = static_cast<FCContinuation *>(currentCallFrame()->retvalToParent_.flowControlValue());
         auto *procedure = continuation->procedure().astnodeValue();
         auto arguments = continuation->params().first();
-        currentCallFrame()->applyContinuation(
-            procedure, arguments, continuation->demandNothing_, continuation->allowNothing_, continuation->sourceNode_);
+        const bool demandNothing = continuation->demandNothing_;
+        const bool allowNothing = continuation->allowNothing_;
+        DatumPtr outputSource = continuation->sourceNode_;
+        if (macroCont != nullptr)
+        {
+            // The macro has output. Drop its frame (and locals) and run the
+            // callee on a new frame. macro_return stays on the original caller.
+            ece_trace("ece_exitProcedure: tail call leaving macro frame");
+            rememberMacroBodyLine(macroCont, frame);
+            callFrameStack_.pop_back();
+            callFrameStack_.emplace_back(procedure, static_cast<Datum **>(nullptr), static_cast<uint32_t>(0));
+            CallFrame *child = currentCallFrame();
+            child->arguments_ = arguments;
+            child->installContinuation(demandNothing, allowNothing, false, false, outputSource);
+            child->outputRequired_ = !demandNothing;
+            nextOperation_ = &Kernel::ece_processParameters;
+            break;
+        }
+        currentCallFrame()->applyContinuation(procedure, arguments, demandNothing, allowNothing, outputSource);
         nextOperation_ = &Kernel::ece_processParameters;
         break;
     }
@@ -1987,6 +2013,15 @@ void Kernel::ece_exitProcedure()
             // That is not a list for the caller to run.
             if ((retval.isa() & Datum::typeUnboundMask) != 0)
                 retval = nothing();
+            // A STOP tail call wants no value. A datum is not the splice list.
+            if (frame->demandNothing_ && (retval.isa() & Datum::typeDataMask) != 0)
+            {
+                DatumPtr err = DatumPtr(FCError::dontSay(retval));
+                macroCont->macroReturn_.reset();
+                callFrameStack_.pop_back();
+                ece_resumeCaller(err);
+                break;
+            }
             ece_expandMacroReturn(retval);
             break;
         }
@@ -2051,18 +2086,18 @@ void Kernel::ece_expandMacroReturn(const DatumPtr &value)
     callerEval->macroReturn_.reset();
     bool expectsSingle = mr.wantsValue_;
     bool tailSplice = mr.tailSplice_;
-    DatumPtr sourceLine = currentCallFrame()->lastBodyLine_;
+    DatumPtr sourceLine = mr.macroLine_;
+    if (!sourceLine.isList())
+        sourceLine = currentCallFrame()->lastBodyLine_;
     if (!sourceLine.isList())
         sourceLine = emptyList();
 
-    // Create the error before popping so commonInit names this procedure.
-    // The evaluation stack is empty here, so the line slot is still the empty list.
+    // Name the macro, not a procedure it tail-called. Prefer the macro's own
+    // last body line, saved when that frame was dropped.
     auto macroError = [&](FCError *err) {
-        if (!err->lineCaptured_)
-        {
-            err->line() = sourceLine;
-            err->lineCaptured_ = true;
-        }
+        err->procedure() = mr.macroName_;
+        err->line() = sourceLine;
+        err->lineCaptured_ = true;
         ece_trace("ece_expandMacroReturn: popping macro frame");
         callFrameStack_.pop_back();
         ece_resumeCaller(DatumPtr(err));
