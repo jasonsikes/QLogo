@@ -17,6 +17,13 @@
 #include <llvm/ExecutionEngine/Orc/Core.h>
 #include <llvm/IR/Value.h>
 
+#if defined(__s390__)
+// The s390 kernel headers (via <pthread.h>) define their own addr_t.
+// Make sure theirs is already seen, then give ours a distinct name.
+#include <asm/types.h>
+#define addr_t qlogo_addr_t
+#endif
+
 typedef uint64_t *addr_t;
 
 #ifdef _MSC_VER
