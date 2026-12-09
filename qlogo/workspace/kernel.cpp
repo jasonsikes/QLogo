@@ -1275,8 +1275,9 @@ void pushMacroReturn(Evaluator *callerEval, ASTNode *node, const CallFrame *call
     MacroReturn mr;
     mr.macroName_ = node->nodeName_;
     mr.callerLine_ = callerEval->startingList_;
-    mr.wantsValue_ = node->macroExpectsSingleExpression_;
-    mr.tailSplice_ = node->inSequenceTail_ && !mr.wantsValue_;
+    mr.isArgument_ = node->macroExpectsSingleExpression_;
+    mr.wantsValue_ = mr.isArgument_ || node->macroYieldsProcedureOutput_;
+    mr.tailSplice_ = node->inSequenceTail_ && !mr.isArgument_;
     if (node->macroYieldsProcedureOutput_)
         callerEval->acceptValueAsOutput_ = true;
     if (callerFrame != nullptr)
@@ -1862,14 +1863,21 @@ void Kernel::ece_popEvaluator()
     DatumPtr startingList = e->startingList_;
     cf->retvalToParent_ = DatumPtr(e->retvalToParent_);
 
-    if (e->macroInput_ && cf->retvalToParent_.isa() == Datum::typeReturn)
+    if (cf->evaluationStackSize() >= 2)
     {
-        auto *ret = static_cast<FCReturn *>(cf->retvalToParent_.flowControlValue());
-        DatumPtr source = ret->sourceNode_;
-        cf->retvalToParent_ = source;
-        ece_trace("ece_popEvaluator: macro input did not output");
+        Evaluator *parent = cf->evaluatorAtIndex(cf->evaluationStackSize() - 2);
+        if (parent->argumentSplicePending_)
+        {
+            parent->argumentSplicePending_ = false;
+            if (cf->retvalToParent_.isa() == Datum::typeReturn)
+            {
+                auto *ret = static_cast<FCReturn *>(cf->retvalToParent_.flowControlValue());
+                cf->retvalToParent_ = ret->sourceNode_;
+                ece_trace("ece_popEvaluator: argument splice did not output");
+            }
+        }
     }
-    else if (e->acceptValueAsOutput_ && (cf->retvalToParent_.isa() & Datum::typeDataMask) != 0)
+    if (e->acceptValueAsOutput_ && (cf->retvalToParent_.isa() & Datum::typeDataMask) != 0)
     {
         cf->retvalToParent_ = DatumPtr(new FCReturn(cf->sourceNode_, cf->retvalToParent_));
         ece_trace("ece_popEvaluator: tail macro expansion value is procedure output");
@@ -2091,8 +2099,6 @@ void Kernel::ece_expandMacroReturn(const DatumPtr &value)
     Q_ASSERT(callerEval != nullptr && callerEval->macroReturn_.has_value());
     MacroReturn mr = *callerEval->macroReturn_;
     callerEval->macroReturn_.reset();
-    bool expectsSingle = mr.wantsValue_;
-    bool tailSplice = mr.tailSplice_;
     DatumPtr sourceLine = mr.macroLine_;
     if (!sourceLine.isList())
         sourceLine = currentCallFrame()->lastBodyLine_;
@@ -2116,46 +2122,67 @@ void Kernel::ece_expandMacroReturn(const DatumPtr &value)
         return;
     }
 
-    if (expectsSingle)
+    if (mr.isArgument_)
+        ece_macroReturnAccumulateArg(mr, expansion, sourceLine);
+    else
+        ece_macroReturnEvalSequence(mr, expansion);
+}
+
+void Kernel::ece_macroReturnAccumulateArg(const MacroReturn &mr, const DatumPtr &expansion, const DatumPtr &sourceLine)
+{
+    auto fail = [&](FCError *err) {
+        err->procedure() = mr.macroName_;
+        err->line() = sourceLine;
+        err->lineCaptured_ = true;
+        ece_trace("ece_macroReturnAccumulateArg: popping macro frame");
+        callFrameStack_.pop_back();
+        ece_resumeCaller(DatumPtr(err));
+    };
+
+    QList<DatumPtr> expressions;
+    try
     {
-        QList<DatumPtr> expressions;
-        try
-        {
-            expressions = Treeifier::astFromList(expansion.listValue());
-        }
-        catch (FCError *err)
-        {
-            macroError(err);
-            return;
-        }
-        if (expressions.size() != 1)
-        {
-            FCError *err = expressions.isEmpty() ? FCError::macroReturnedNotList(expansion)
-                                                 : FCError::multipleExpressions(expansion);
-            macroError(err);
-            return;
-        }
+        expressions = Treeifier::astFromList(expansion.listValue());
+    }
+    catch (FCError *err)
+    {
+        fail(err);
+        return;
+    }
+    if (expressions.size() != 1)
+    {
+        fail(expressions.isEmpty() ? FCError::macroReturnedNotList(expansion)
+                                   : FCError::multipleExpressions(expansion));
+        return;
     }
 
-    ece_trace("ece_expandMacroReturn: popping macro frame");
+    ece_trace("ece_macroReturnAccumulateArg: popping macro frame");
+    callFrameStack_.pop_back();
+    Q_ASSERT(currentCallFrame()->evaluationStackSize() > 0);
+    currentCallFrame()->topEvaluator()->argumentSplicePending_ = true;
+    currentCallFrame()->pushEvaluator(expansion);
+    nextOperation_ = &Kernel::ece_evaluateStack;
+}
+
+void Kernel::ece_macroReturnEvalSequence(const MacroReturn &mr, const DatumPtr &expansion)
+{
+    ece_trace("ece_macroReturnEvalSequence: popping macro frame");
     callFrameStack_.pop_back();
     Q_ASSERT(currentCallFrame()->evaluationStackSize() > 0);
 
-    if (tailSplice)
+    if (mr.tailSplice_)
     {
-        // The caller is suspended on this macro and has nothing left to run after it.
-        // Replace that suspended line so a recursive expansion reuses the evaluator.
-        ece_trace("ece_expandMacroReturn: splicing into caller line");
+        // Empty remainder: unev = append(val, NIL). Replace the suspended line
+        // so a recursive expansion reuses the evaluator.
+        ece_trace("ece_macroReturnEvalSequence: empty remainder");
         currentCallFrame()->topEvaluator()->replaceRunningList(expansion);
         nextOperation_ = &Kernel::ece_evaluateStack;
         return;
     }
 
-    ece_trace("ece_expandMacroReturn: running expansion before resuming caller");
+    // The remainder is the suspended caller's compiled continuation.
+    ece_trace("ece_macroReturnEvalSequence: splice before remainder");
     currentCallFrame()->pushEvaluator(expansion);
-
-    if (expectsSingle)
-        currentCallFrame()->topEvaluator()->macroInput_ = true;
     nextOperation_ = &Kernel::ece_evaluateStack;
 }
 

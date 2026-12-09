@@ -48,9 +48,9 @@ class ASTNode : public Datum
     /// @brief Set to TRUE iff this node is the last of a list sequence.
     bool inSequenceTail_ = false;
 
-    /// @brief Set when compiling a macro call whose result must be exactly one expression.
-    /// @details Command-position macros splice every expression in the output list.
-    /// A macro used as an input must output a list of one expression, which is then evaluated.
+    /// @brief Set when this macro call is an input (accumulate_arg), not a command.
+    /// @details The output list must contain exactly one expression, evaluated as a value.
+    /// Command-position and `output mac` splice every expression into the caller's sequence.
     bool macroExpectsSingleExpression_ = false;
 
     /// @brief True when this tail-position macro is OUTPUT or .MAYBEOUTPUT's input.

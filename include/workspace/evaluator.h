@@ -50,10 +50,16 @@ struct MacroReturn
     bool allowNothing_ = false;
 
     /// @brief True when the call site required a value (didnt_get_output).
-    /// @details Existing splice: the output list must contain one expression.
+    /// @details Set for an argument splice and for OUTPUT / .MAYBEOUTPUT. Not
+    /// the same as "the list must contain one expression."
     bool wantsValue_ = false;
 
+    /// @brief True when the macro was an input (accumulate_arg), not a command.
+    /// @details The output list must then contain exactly one expression.
+    bool isArgument_ = false;
+
     /// @brief True when the expansion should replace the caller's suspended line.
+    /// @details Sequence splice with an empty remainder, including `output mac`.
     bool tailSplice_ = false;
 };
 
@@ -105,8 +111,10 @@ struct Evaluator
     /// pop). Used by getLastEvaluationResult() after a coroutine suspend/resume for RUN/list call.
     DatumPtr retvalFromChild_;
 
-    /// @brief True when this list is a macro output used as an input.
-    bool macroInput_ = false;
+    /// @brief True when accumulate_arg is waiting to use a macro expansion as a value.
+    /// @details Set on the caller before the expansion runs. output or stop in
+    /// that expansion is "didn't output" to the consumer, not this procedure's output.
+    bool argumentSplicePending_ = false;
 
     /// @brief True when a value from a tail-spliced expansion is this procedure's output.
     /// @details Set for OUTPUT / .MAYBEOUTPUT of a user macro. A datum that

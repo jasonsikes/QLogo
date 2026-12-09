@@ -205,9 +205,7 @@ void runOptimizationPipeline(Module &M, PassBuilder &pb, ModuleAnalysisManager &
 }
 
 template <typename T, typename Value>
-StringSwitch<T> &stringSwitchCases(StringSwitch<T> &sw,
-                                   std::initializer_list<StringLiteral> names,
-                                   Value &&value)
+StringSwitch<T> &stringSwitchCases(StringSwitch<T> &sw, std::initializer_list<StringLiteral> names, Value &&value)
 {
     for (StringLiteral name : names)
         sw.Case(name, value);
@@ -907,8 +905,7 @@ std::shared_ptr<CompiledText> Compiler::generateFunctionPtrFromASTList(QList<QLi
 {
     const DumpRequest dump = dumpRequest_;
     const std::string display = utf8StdString(jitDisplayName(aList).toUtf8());
-    const std::string debugSource =
-        utf8StdString(aList->toString(Datum::ToStringFlags_Source, 4, 80).toUtf8());
+    const std::string debugSource = utf8StdString(aList->toString(Datum::ToStringFlags_Source, 4, 80).toUtf8());
     Scaffold compilerScaffolding(lljit_->getDataLayout(), targetMachine_.get(), display, debugSource);
     compilerScaffolding.mangleNames_ = dump.any();
 
@@ -1535,8 +1532,8 @@ Value *Compiler::genExecProcedure(const DatumPtr &node, TypeMask expected)
     DatumPtr proc = ast->procedure_;
     if (proc.datumValue()->isa_ == Datum::typeProcedure && proc.procedureValue()->isMacro_)
     {
-        // Command position (Nothing is acceptable) splices the whole output list.
-        // An input must be exactly one expression.
+        // accumulate_arg (Nothing is not acceptable): exactly one expression, as a value.
+        // eval_sequence_continue (command or output mac): splice the whole output list.
         ast->macroExpectsSingleExpression_ = (expected & TypeNothing) == 0;
     }
 
