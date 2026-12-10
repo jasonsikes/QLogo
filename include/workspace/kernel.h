@@ -466,9 +466,17 @@ class Kernel
     /// @brief Exit the current procedure.
     void ece_exitProcedure();
 
-    /// @brief Pop a macro frame and run its output list in the caller's context.
+    /// @brief Deliver a macro's output to the caller's pending macro_return continuation.
     /// @param value The macro's output. Must be a list of instructions, otherwise an error.
+    /// @details Checks that @p value is a list, then dispatches to the argument or
+    /// sequence MACRO_RETURN catch, matching ucblogo accumulate_arg / eval_sequence_continue.
     void ece_expandMacroReturn(const DatumPtr &value);
+
+    /// @brief accumulate_arg: the macro was an input. The list is one expression, run as a value.
+    void ece_macroReturnAccumulateArg(const MacroReturn &mr, const DatumPtr &expansion, const DatumPtr &sourceLine);
+
+    /// @brief eval_sequence_continue: splice the list in front of the caller's remaining expressions.
+    void ece_macroReturnEvalSequence(const MacroReturn &mr, const DatumPtr &expansion);
 
     /// @brief Resume the caller with @p result as the value of the expression it is waiting on.
     void ece_resumeCaller(const DatumPtr &result);

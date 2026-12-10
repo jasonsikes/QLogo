@@ -1,0 +1,8 @@
+.macro m
+helper stop
+end
+to helper
+output [print "hi]
+end
+m
+print "after

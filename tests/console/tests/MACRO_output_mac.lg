@@ -1,0 +1,14 @@
+to p
+output mac
+end
+.macro mac
+output [output 5]
+end
+print p
+to q
+output mac2
+end
+.macro mac2
+output [sum 1 1]
+end
+print q

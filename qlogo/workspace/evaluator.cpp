@@ -70,7 +70,8 @@ Datum *normalizeListToRun(Evaluator &e, Datum *&aList)
 } // namespace
 
 Evaluator::Evaluator(CallFrame *aOwningFrame, const DatumPtr &aList)
-    : owningFrame_(aOwningFrame), list_(aList), startingList_(aList), traceDepthAtEntry_(Kernel::get().traceDepth())
+    : owningFrame_(aOwningFrame), list_(aList), startingList_(aList), errorLine_(aList),
+      traceDepthAtEntry_(Kernel::get().traceDepth())
 {
 }
 

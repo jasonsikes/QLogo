@@ -1,0 +1,8 @@
+to p
+repeat 1 [mac]
+end
+.macro mac
+output [output 7]
+end
+p
+print "after

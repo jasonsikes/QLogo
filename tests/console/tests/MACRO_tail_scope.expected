@@ -1,0 +1,4 @@
+? > > > m defined
+? > > > helper defined
+? secret has no value in helper
+[print :secret]

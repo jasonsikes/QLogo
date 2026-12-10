@@ -363,6 +363,25 @@ EXPORTC addr_t stdMark(addr_t thingAddr) noexcept
     return thingAddr;
 }
 
+/// REPEAT / FOREVER body finished. OUTPUT_TAIL and STOP_TAIL are off, as in
+/// ucblogo repeat_continuation. OUTPUT of a value when this procedure was used
+/// as a command is "You don't say" (op_want_stop); REPEAT does not continue.
+EXPORTC addr_t applyRepeatBodyResult(addr_t eAddr, addr_t resultAddr) noexcept
+{
+    auto *e = reinterpret_cast<Evaluator *>(eAddr);
+    auto *result = reinterpret_cast<Datum *>(resultAddr);
+    if (result->isa_ != Datum::typeReturn)
+        return resultAddr;
+    DatumPtr value = static_cast<FCReturn *>(result)->returnValue();
+    if ((value.isa() & Datum::typeDataMask) == 0)
+        return resultAddr;
+    if (Kernel::get().currentCallFrame()->outputRequired_)
+        return resultAddr;
+    FCError *err = FCError::dontSay(value);
+    e->watch(err);
+    return reinterpret_cast<addr_t>(err);
+}
+
 EXPORTC addr_t processRunresult(addr_t eAddr, addr_t resultAddr) noexcept
 {
     auto *e = reinterpret_cast<Evaluator *>(eAddr);
