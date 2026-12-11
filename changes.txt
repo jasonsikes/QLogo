@@ -1,3 +1,6 @@
+Version X - Jason Sikes - XXXX XXX XX
+ * Remove test directory isolation under Windows.
+
 Version 1.03 - Jason Sikes - 2026 Dec 10
  * The following four changes are courtesy Barak A. Pearlmutter.
    1. Test script now creates a user "Documents" directory since some systems don't have one
