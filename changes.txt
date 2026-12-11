@@ -1,3 +1,16 @@
+Version 1.03 - Jason Sikes - 2026 Dec 10
+ * The following four changes are courtesy Barak A. Pearlmutter.
+   1. Test script now creates a user "Documents" directory since some systems don't have one
+      (including the GitHub Actions images).
+   2. JIT calls into host functions now apply sign and zero extension to 32-bit integers according
+      to the target C ABI, so negative ints are no longer passed as huge values on ppc64, s390x, riscv64,
+      and similar targets.
+   3. CMake now splits LLVM_DEFINITIONS into separate flags before stripping the -D prefix, so the
+      remaining preprocessor macros are defined correctly.
+   4. The JIT now drops host CPU features the target backend does not recognize, so LLVM 23 no longer
+      prints an unrecognized-feature warning for -zicfiss on riscv64 and fails the console tests.
+  * The macro-handling procedure has been revamped so that macros behave more correctly.
+
 Version 1.02 - Jason Sikes
  * A PREFIX value of [<empty list>] now means the user's "Documents" directory.
  * [STOP] as macro output when value is expected now raises error.
